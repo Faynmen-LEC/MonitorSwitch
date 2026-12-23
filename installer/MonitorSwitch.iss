@@ -1,4 +1,4 @@
-; MonitorSwitch 安装脚本（Inno Setup 6）
+﻿; MonitorSwitch 安装脚本（Inno Setup 6）
 ; 编译示例：ISCC.exe installer\MonitorSwitch.iss /DMyAppVersion=1.0.0
 
 #define MyAppName "MonitorSwitch"
@@ -24,9 +24,6 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}
-
-[Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
 ; 不加 checkedonce，默认不勾选
