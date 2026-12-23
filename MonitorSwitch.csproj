@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MonitorSwitch</AssemblyName>
+    <RootNamespace>MonitorSwitch</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- DPI 感知在 app.manifest 中声明为 PerMonitorV2，保证 Win32 坐标为物理像素 -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 托盘与窗口图标来源，打包进程序集，发布后不依赖外部文件 -->
+    <EmbeddedResource Include="icon.png" LogicalName="MonitorSwitch.icon.png" />
+  </ItemGroup>
+
+</Project>
