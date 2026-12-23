@@ -34,14 +34,31 @@ jobs:
       - name: Publish
         run: dotnet publish -c Release -r win-x64 --self-contained false -o publish
 
-      - name: Package
-        run: Compress-Archive -Path publish/* -DestinationPath MonitorSwitch-win-x64.zip
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag }}".Trim()
+
+          # Inno Setup 的版本号必须是数字格式（x[.x][.x][.x]），非法标签回退到构建号
+          if ($tag -match '^[vV]?(\d+(\.\d+){0,3})$') {
+            $version = $Matches[1]
+          } else {
+            $version = "${{ github.run_number }}"
+          }
+
+          Write-Host "AppVersion: $version"
+
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\MonitorSwitch.iss" "/DMyAppVersion=$version" "/O${{ github.workspace }}\dist"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败，退出码 $LASTEXITCODE" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MonitorSwitch-win-x64
-          path: MonitorSwitch-win-x64.zip
+          name: MonitorSwitch-Setup
+          path: dist/MonitorSwitch-Setup.exe
 
       - name: Create Release
         shell: pwsh
@@ -55,7 +72,7 @@ jobs:
           gh release view $tag 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release 已存在，覆盖上传资产"
-            gh release upload $tag MonitorSwitch-win-x64.zip --clobber
+            gh release upload $tag dist/MonitorSwitch-Setup.exe --clobber
           } else {
-            gh release create $tag MonitorSwitch-win-x64.zip --title $tag --generate-notes
+            gh release create $tag dist/MonitorSwitch-Setup.exe --title $tag --generate-notes
           }
