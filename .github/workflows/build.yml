@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release 标签，例如 v1.0.0（留空则使用 v<构建号>）'
+        description: "Release 标签，例如 v1.0.0（留空则使用 v<构建号>）"
         required: false
-        default: ''
+        default: ""
 
 permissions:
   contents: write
@@ -23,7 +23,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: "10.0.x"
 
       - name: Restore
         run: dotnet restore
