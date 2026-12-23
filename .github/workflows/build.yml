@@ -28,16 +28,18 @@ jobs:
       - name: Restore
         run: dotnet restore
 
-      - name: Build
-        run: dotnet build -c Release --no-restore
+      # 依赖框架版：体积小（约 1 MB），目标机需已安装 .NET 10 Desktop Runtime
+      - name: Publish (framework-dependent)
+        run: dotnet publish -c Release -r win-x64 --self-contained false -o publish-fx
 
-      - name: Publish
-        run: dotnet publish -c Release -r win-x64 --self-contained false -o publish
+      # 自包含版：内置运行时（约 80 MB），目标机无需安装任何运行时
+      - name: Publish (self-contained)
+        run: dotnet publish -c Release -r win-x64 --self-contained true -o publish-sc
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Build installer
+      - name: Build installers
         shell: pwsh
         run: |
           $tag = "${{ inputs.tag }}".Trim()
@@ -51,14 +53,20 @@ jobs:
 
           Write-Host "AppVersion: $version"
 
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\MonitorSwitch.iss" "/DMyAppVersion=$version" "/O${{ github.workspace }}\dist"
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败，退出码 $LASTEXITCODE" }
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $out = "/O${{ github.workspace }}\dist"
+
+          & $iscc "installer\MonitorSwitch.iss" "/DMyAppVersion=$version" "/DPublishDir=..\publish-fx" "/DOutputName=MonitorSwitch-Setup" $out
+          if ($LASTEXITCODE -ne 0) { throw "依赖框架版安装包编译失败，退出码 $LASTEXITCODE" }
+
+          & $iscc "installer\MonitorSwitch.iss" "/DMyAppVersion=$version" "/DPublishDir=..\publish-sc" "/DOutputName=MonitorSwitch-Setup-SelfContained" $out
+          if ($LASTEXITCODE -ne 0) { throw "自包含版安装包编译失败，退出码 $LASTEXITCODE" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MonitorSwitch-Setup
-          path: dist/MonitorSwitch-Setup.exe
+          name: MonitorSwitch-Setups
+          path: dist/*.exe
 
       - name: Create Release
         shell: pwsh
@@ -69,10 +77,15 @@ jobs:
           if (-not $tag) { $tag = "v${{ github.run_number }}" }
           Write-Host "Release tag: $tag"
 
+          $assets = @(
+            "dist/MonitorSwitch-Setup.exe",
+            "dist/MonitorSwitch-Setup-SelfContained.exe"
+          )
+
           gh release view $tag 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release 已存在，覆盖上传资产"
-            gh release upload $tag dist/MonitorSwitch-Setup.exe --clobber
+            gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag dist/MonitorSwitch-Setup.exe --title $tag --generate-notes
+            gh release create $tag @assets --title $tag --generate-notes
           }
