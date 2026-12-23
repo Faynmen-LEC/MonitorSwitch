@@ -1,8 +1,16 @@
-name: Build
+name: Build and Release
 
 # 仅手动触发，不随提交自动编译
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release 标签，例如 v1.0.0（留空则使用 v<构建号>）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,8 +34,28 @@ jobs:
       - name: Publish
         run: dotnet publish -c Release -r win-x64 --self-contained false -o publish
 
+      - name: Package
+        run: Compress-Archive -Path publish/* -DestinationPath MonitorSwitch-win-x64.zip
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: MonitorSwitch-win-x64
-          path: publish/
+          path: MonitorSwitch-win-x64.zip
+
+      - name: Create Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ inputs.tag }}".Trim()
+          if (-not $tag) { $tag = "v${{ github.run_number }}" }
+          Write-Host "Release tag: $tag"
+
+          gh release view $tag 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release 已存在，覆盖上传资产"
+            gh release upload $tag MonitorSwitch-win-x64.zip --clobber
+          } else {
+            gh release create $tag MonitorSwitch-win-x64.zip --title $tag --generate-notes
+          }
